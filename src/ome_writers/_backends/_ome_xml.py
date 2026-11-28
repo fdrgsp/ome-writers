@@ -12,7 +12,7 @@ import ome_types
 import ome_types.model as ome
 import tifffile
 
-from ome_writers._schema import OmeTiffFormat
+from ome_writers._schema import OME_TIFF_PIXEL_TYPES, OmeTiffFormat
 from ome_writers._units import ngff_to_ome_unit
 from ome_writers._util import spatial_role_indices
 
@@ -350,11 +350,7 @@ def prepare_metadata(settings: AcquisitionSettings) -> dict[str, OmeXMLMirror]:
             model=full_model,
         )
 
-        # Other files get BinaryOnly.  The reference is the master's *name*, not
-        # its path: every file of the set lives in one directory, and an absolute
-        # path would be baked in at write time, so merely renaming or moving that
-        # directory would orphan every stub.
-        master_ref = Path(master_info.path).name
+        # Other files get BinaryOnly
         for info in file_infos[1:]:
             mirrors[info.path] = OmeXMLMirror(
                 path=info.path,
@@ -362,7 +358,7 @@ def prepare_metadata(settings: AcquisitionSettings) -> dict[str, OmeXMLMirror]:
                 model=ome_types.OME(
                     uuid=info.uuid,
                     binary_only=BinaryOnly(
-                        metadata_file=master_ref,
+                        metadata_file=Path(master_info.path).name,
                         uuid=master_info.uuid,
                     ),
                 ),
@@ -385,10 +381,7 @@ def prepare_metadata(settings: AcquisitionSettings) -> dict[str, OmeXMLMirror]:
             model=full_model,
         )
 
-        # All TIFF files get BinaryOnly, referring to the companion relative to the
-        # TIFFs' directory (i.e. by name) so the set stays relocatable (see the
-        # master-tiff branch above).
-        companion_ref = companion_filename
+        # All TIFF files get BinaryOnly
         for info in file_infos:
             mirrors[info.path] = OmeXMLMirror(
                 path=info.path,
@@ -396,7 +389,7 @@ def prepare_metadata(settings: AcquisitionSettings) -> dict[str, OmeXMLMirror]:
                 model=ome_types.OME(
                     uuid=info.uuid,
                     binary_only=BinaryOnly(
-                        metadata_file=companion_ref,
+                        metadata_file=companion_filename,
                         uuid=companion_uuid,
                     ),
                 ),
@@ -621,7 +614,7 @@ def _build_image(
         size_c=ctx.size_c,
         size_t=ctx.size_t,
         **ctx.physical_sizes,
-        type=ctx.dtype,
+        type=OME_TIFF_PIXEL_TYPES[ctx.dtype],
         # big_endian=False,
         channels=channels,
         tiff_data_blocks=[tiff_data],

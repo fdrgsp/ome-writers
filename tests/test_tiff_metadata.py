@@ -326,7 +326,13 @@ def test_single_file_multi_position_not_supported(tmp_path: Path) -> None:
     "multi_file_metadata",
     ["redundant", "master-tiff", "companion-file", "self-contained"],
 )
-def test_prepare_meta(tmp_path: Path, multi_file_metadata: str) -> None:
+@pytest.mark.parametrize(
+    ("dtype", "pixel_type"),
+    [("uint16", "uint16"), ("float32", "float"), ("float64", "double")],
+)
+def test_prepare_meta(
+    tmp_path: Path, multi_file_metadata: str, dtype: str, pixel_type: str
+) -> None:
     """Test prepare_metadata function with different multi-file structure modes."""
     settings = AcquisitionSettings(
         root_path=tmp_path / "test.ome.tiff",
@@ -337,7 +343,7 @@ def test_prepare_meta(tmp_path: Path, multi_file_metadata: str) -> None:
             Dimension(name="y", count=32, type="space"),
             Dimension(name="x", count=32, type="space"),
         ],
-        dtype="uint16",
+        dtype=dtype,
         format={
             "name": "ome-tiff",
             "multi_file_metadata": multi_file_metadata,
@@ -348,6 +354,11 @@ def test_prepare_meta(tmp_path: Path, multi_file_metadata: str) -> None:
     meta = prepare_metadata(settings)
     assert isinstance(meta, dict)
     assert all(str(tmp_path) in key for key in meta.keys())
+    assert {
+        image.pixels.type.value
+        for mirror in meta.values()
+        for image in mirror.model.images
+    } == {pixel_type}
 
     # Check for companion file in metadata based on structure mode
     metadata_mode = MultiFileMetadata(multi_file_metadata)
